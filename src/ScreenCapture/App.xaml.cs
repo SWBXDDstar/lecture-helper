@@ -166,7 +166,11 @@ public partial class App : Application
         try
         {
             _capture = new CaptureWindow(textMode);
-            _capture.Closed += (_, _) => _capture = null;
+            _capture.Closed += (_, _) =>
+            {
+                _capture = null;
+                ReleaseMemory();
+            };
             _capture.Show();
             _capture.Activate();
         }
@@ -176,6 +180,24 @@ public partial class App : Application
             MessageBox.Show($"캡처를 시작하지 못했습니다.\n\n{ex.Message}", "ScreenCapture",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
+    }
+
+    /// <summary>
+    /// 캡처는 화면 전체를 복사해 쥐고 있다 (모니터가 여럿이면 수십 MB). 닫아도 .NET은 그걸 바로 치우지 않아서
+    /// 쓸 때마다 늘어났다 (26.12.06 실측: 켠 직후 120MB → 몇 번 쓰고 400MB). 닫은 뒤 한 번 치운다.
+    /// 지연을 두는 건 창이 완전히 사라진 뒤에 치워야 그 창이 쥔 것까지 같이 나가기 때문이다.
+    /// </summary>
+    internal static async void ReleaseMemory()
+    {
+        await System.Threading.Tasks.Task.Delay(800);
+
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
+        GC.WaitForPendingFinalizers();
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
+
+        // 치운 자리를 윈도우에 돌려줘야 작업 관리자의 숫자도 같이 내려간다.
+        NativeMethods.SetProcessWorkingSetSize(
+            System.Diagnostics.Process.GetCurrentProcess().Handle, (IntPtr)(-1), (IntPtr)(-1));
     }
 
     /// <summary>고른 영역의 글자를 읽어 클립보드에 넣고, 몇 글자를 복사했는지 풍선으로 알린다.</summary>
@@ -212,6 +234,11 @@ public partial class App : Application
         {
             Log("OCR: " + ex);
             Notify("글자를 읽지 못했습니다", ex.Message, warning: true);
+        }
+        finally
+        {
+            // 창이 닫힌 뒤에도 읽는 동안 그림을 쥐고 있었으므로, 다 읽고 나서 한 번 더 치운다.
+            ReleaseMemory();
         }
     }
 
