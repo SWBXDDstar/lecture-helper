@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Media.Imaging;
 using LectureHelper.Native;
 using LectureHelper.Services;
+using ScreenCapture.Services;
 using ScreenCapture.Views;
 using Forms = System.Windows.Forms;
 
@@ -15,6 +16,7 @@ public partial class App : Application
 {
     private const uint VK_S = 0x53;
     private const uint VK_F1 = 0x70;
+    private const uint VK_F2 = 0x71;
     private const uint VK_F3 = 0x72;
 
     private const string StartupName = "ScreenCapture";
@@ -79,6 +81,7 @@ public partial class App : Application
     {
         var menu = new Forms::ContextMenuStrip();
         menu.Items.Add("화면 캡처  (Ctrl+F1)", null, (_, _) => StartCapture());
+        menu.Items.Add("글자 읽어 복사  (Ctrl+F2)", null, (_, _) => StartCapture(textMode: true));
         menu.Items.Add("클립보드 이미지 고정  (F3)", null, (_, _) => PinFromClipboard());
         menu.Items.Add(new Forms::ToolStripSeparator());
         menu.Items.Add(LectureHelper.Views.MonitorMenuItem.Create(
@@ -143,6 +146,8 @@ public partial class App : Application
         // overlays, which would push the shortcut hint onto F2 - a key that must stay free.
         bool ctrlF1 = _hotkeys.Register(NativeMethods.MOD_CONTROL, VK_F1, StartCapture);
         _hotkeys.Register(NativeMethods.MOD_CONTROL | NativeMethods.MOD_SHIFT, VK_S, StartCapture);
+        // Ctrl+F2: 영역을 고르면 그 안의 글자를 읽어 클립보드에 복사한다. 오버레이 안에서는 Ctrl+F2 를 쓰지 않는다.
+        _hotkeys.Register(NativeMethods.MOD_CONTROL, VK_F2, () => StartCapture(textMode: true));
         _hotkeys.Register(0, VK_F3, PinFromClipboard);
 
         _tray?.ShowBalloonTip(3000, "ScreenCapture 실행 중",
@@ -152,13 +157,15 @@ public partial class App : Application
             Forms::ToolTipIcon.Info);
     }
 
-    private void StartCapture()
+    private void StartCapture() => StartCapture(textMode: false);
+
+    private void StartCapture(bool textMode)
     {
         if (_capture is not null) return;
 
         try
         {
-            _capture = new CaptureWindow();
+            _capture = new CaptureWindow(textMode);
             _capture.Closed += (_, _) => _capture = null;
             _capture.Show();
             _capture.Activate();
@@ -168,6 +175,43 @@ public partial class App : Application
             _capture = null;
             MessageBox.Show($"캡처를 시작하지 못했습니다.\n\n{ex.Message}", "ScreenCapture",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    /// <summary>고른 영역의 글자를 읽어 클립보드에 넣고, 몇 글자를 복사했는지 풍선으로 알린다.</summary>
+    internal static async void ReadText(BitmapSource image)
+    {
+        try
+        {
+            string text = await OcrReader.ReadAsync(image);
+
+            if (text.Length == 0)
+            {
+                Notify("글자를 찾지 못했습니다", "영역을 조금 넓게 잡거나 글자가 선명한 곳을 골라 보세요.", warning: true);
+                return;
+            }
+
+            for (int attempt = 0; attempt < 5; attempt++)
+            {
+                try
+                {
+                    Clipboard.SetText(text, TextDataFormat.UnicodeText);
+                    break;
+                }
+                catch (System.Runtime.InteropServices.COMException) when (attempt < 4)
+                {
+                    await System.Threading.Tasks.Task.Delay(60);
+                }
+            }
+
+            string preview = text.Replace("\r\n", " ").Replace('\n', ' ');
+            if (preview.Length > 60) preview = preview[..60] + "…";
+            Notify($"글자 {text.Length}자를 복사했습니다", preview);
+        }
+        catch (Exception ex)
+        {
+            Log("OCR: " + ex);
+            Notify("글자를 읽지 못했습니다", ex.Message, warning: true);
         }
     }
 
@@ -198,6 +242,7 @@ public partial class App : Application
             """
             [전역 단축키]
               Ctrl+F1  또는  Ctrl+Shift+S   화면 캡처 시작
+              Ctrl+F2                        영역을 드래그하면 그 안의 글자를 읽어 복사
               F3                             클립보드 이미지를 화면에 고정
 
             [영역 선택]

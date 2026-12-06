@@ -69,8 +69,12 @@ public partial class CaptureWindow : Window
 
     private readonly ForegroundRestorer _foreground = new();
 
-    public CaptureWindow()
+    /// <summary>Ctrl+F2 로 불렀을 때. 영역을 고르면 그림 대신 그 안의 글자를 복사하고 닫는다.</summary>
+    private readonly bool _textMode;
+
+    public CaptureWindow(bool textMode = false)
     {
+        _textMode = textMode;
         InitializeComponent();
 
         // 설정된 화면만 잡는다. 모니터가 넷이면 전부 어두워지는 게 거슬리고,
@@ -478,6 +482,8 @@ public partial class CaptureWindow : Window
 
         UpdateChrome();
         UpdateMagnifier(p);
+
+        if (_textMode && _hasSelection) FinishText();
     }
 
     protected override void OnMouseRightButtonDown(MouseButtonEventArgs e)
@@ -1075,6 +1081,17 @@ public partial class CaptureWindow : Window
         App.Notify("저장했습니다", path);
     }
 
+    /// <summary>고른 영역을 닫은 뒤에 읽는다 — 읽는 동안 화면이 어둡게 남아 있으면 안 된다.</summary>
+    private void FinishText()
+    {
+        var region = SnappedSelection();
+        var crop = new CroppedBitmap(_shot, region);
+        crop.Freeze();
+
+        Close();
+        App.ReadText(crop);
+    }
+
     private void FinishPin()
     {
         var image = Compose();
@@ -1156,6 +1173,7 @@ public partial class CaptureWindow : Window
                     return;
                 case Key.A:
                     SetSelection(new Rect(0, 0, _shot.PixelWidth, _shot.PixelHeight));
+                    if (_textMode) FinishText();
                     e.Handled = true;
                     return;
             }
