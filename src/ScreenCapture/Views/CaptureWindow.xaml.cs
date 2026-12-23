@@ -118,6 +118,7 @@ public partial class CaptureWindow : Window
         base.OnSourceInitialized(e);
 
         IntPtr handle = new WindowInteropHelper(this).Handle;
+        NativeMethods.MarkAsToolWindow(handle);
         NativeMethods.SetWindowPos(handle, IntPtr.Zero,
             _bounds.Left, _bounds.Top, _bounds.Width, _bounds.Height,
             NativeMethods.SWP_NOZORDER | NativeMethods.SWP_SHOWWINDOW);
@@ -129,6 +130,7 @@ public partial class CaptureWindow : Window
         NativeMethods.SetForegroundWindow(handle);
         Activate();
         Focus();
+        _foreground.Watch(_bounds);
     }
 
     protected override void OnContentRendered(EventArgs e)

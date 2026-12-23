@@ -1,6 +1,8 @@
 using System;
 using System.Media;
 using System.Windows;
+using LectureHelper.Native;
+using System.Windows.Interop;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -251,6 +253,12 @@ public partial class TimerWindow : Window
     /// </summary>
     /// <summary>Windowed sits over the lesson so it stays translucent; fullscreen owns the screen.</summary>
     private Brush RestingBackground => _fullscreen ? FullscreenBackground : IdleBackground;
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        NativeMethods.MarkAsToolWindow(new WindowInteropHelper(this).Handle);
+    }
 
     private void SetFullscreen(bool on)
     {

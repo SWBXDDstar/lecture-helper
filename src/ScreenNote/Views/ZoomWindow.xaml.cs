@@ -82,6 +82,7 @@ public partial class ZoomWindow : Window
         base.OnSourceInitialized(e);
 
         IntPtr handle = new WindowInteropHelper(this).Handle;
+        NativeMethods.MarkAsToolWindow(handle);
         NativeMethods.SetWindowPos(handle, IntPtr.Zero,
             _bounds.Left, _bounds.Top, _bounds.Width, _bounds.Height,
             NativeMethods.SWP_NOZORDER | NativeMethods.SWP_SHOWWINDOW);
@@ -92,6 +93,7 @@ public partial class ZoomWindow : Window
         NativeMethods.SetForegroundWindow(handle);
         Activate();
         Focus();
+        _foreground.Watch(_bounds);
 
         NativeMethods.GetCursorPos(out var cursor);
         FollowCursor(new Point(cursor.X - _bounds.Left, cursor.Y - _bounds.Top));

@@ -15,7 +15,7 @@
 1. [.NET 8 데스크톱 런타임](https://dotnet.microsoft.com/download/dotnet/8.0/runtime) 설치 (없을 때만)
 2. `dist\ScreenNote.exe`, `dist\ScreenCapture.exe` 를 받아서 원하는 폴더에 두고 실행
 
-**남에게 나눠줄 때는 포터블본**(`dist-portable\LectureHelper_Portable.zip`, 115 MB)을 주세요.
+**남에게 나눠줄 때는 포터블본**(`dist-portable\LectureHelper_Portable.zip`, 121 MB)을 주세요.
 .NET 런타임이 exe 안에 들어 있어 아무것도 설치할 필요가 없습니다. 만드는 법은 아래 「빌드」에 있습니다.
 
 각각 트레이에 상주합니다. 둘 다 켜둬도 단축키가 안 겹칩니다. 수업 때는 ScreenNote만 켜두면 됩니다.
@@ -243,9 +243,9 @@ Windows 64비트 전용입니다.
 
 ## 알려진 문제
 
-- **가끔 캡처·판서 화면을 닫을 때 뒤에 있던 창이 최소화됩니다.** 늘 그런 건 아니고 간헐적입니다
-  (26.11.07, 영웅문4에서 도구막대 복사 버튼으로 닫았을 때). 작업 표시줄에서 다시 펴면 됩니다.
-  원인은 아직 모릅니다 — [개발노트.md](개발노트.md) 「7. 아직 안 한 것」 참고.
+- **(해결) 캡처·판서 화면을 10초 넘게 열어 두면 뒤에 있던 창이 모두 최소화되던 문제**를 26.12.22 버전에서 고쳤습니다.
+  레노버 노트북의 배터리 절약 프로그램이 가려진 창을 내리던 것으로 보입니다.
+  예전 버전을 쓰는 PC에서는 여전히 날 수 있으니 `dist`의 새 파일로 바꾸세요.
 
 ---
 
@@ -296,7 +296,7 @@ dotnet build LectureHelper.sln
 dotnet publish src/ScreenNote/ScreenNote.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:DebugType=none -o dist
 ```
 
-포터블본 (런타임 포함, exe 하나당 약 63 MB — 두 앱 다 돌린 뒤 `읽어주세요.txt` 와 함께 zip):
+포터블본 (런타임 포함, exe 하나당 약 63~69 MB — 두 앱 다 돌린 뒤 `읽어주세요.txt` 와 함께 zip):
 
 ```bash
 dotnet publish src/ScreenNote/ScreenNote.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o dist-portable/LectureHelper_Portable
